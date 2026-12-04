@@ -27,6 +27,7 @@ import SourceViewer from '../chat/components/source-viewer';
 import { usePrefetchSource } from '../chat/hooks';
 import { useGraphView } from '../hooks';
 import { edgeStyle, FOCUS_STROKE, TREE_STROKE } from '../lib/appearance';
+import { blastRadiusPath } from '../lib/blast-radius';
 import { DIAGRAM, type Diagram, startsOf, toCanvas } from '../lib/canvas';
 import { describeEdge, relationTo } from '../lib/edges';
 import { emphasis, RECEDED } from '../lib/emphasis';
@@ -34,6 +35,7 @@ import { prefersReducedMotion } from '../lib/motion';
 import { walkEdges, walkMarks, walkPath, walkStandIns } from '../lib/walkthrough';
 import { useViewStore } from '../store';
 import type { Canvas, CanvasNode, EdgeType, GraphView, RelationEdge } from '../types';
+import BlastRadiusPanel from './blast-radius-panel';
 import NodeCard from './node-card';
 import OverflowNode from './overflow-node';
 import { NO_MARKS, WalkMarksContext } from './walk-badge';
@@ -384,7 +386,15 @@ export default function DiagramCanvas({ repo, diagram }: { repo: string; diagram
         </ReactFlow>
       </WalkMarksContext>
       <EdgeLegend view={data.view} edges={data.edges} focused={focusId !== null} />
-      {walk && <WalkPlayer repo={repo} />}
+      {/* a walkthrough moves the selection every few seconds; its steps are what's being looked at */}
+      {walk ? <WalkPlayer repo={repo} /> : (
+        <BlastRadiusPanel
+          repo={repo}
+          path={blastRadiusPath(data.view.nodes.find((node) => {
+            return node.id === selected;
+          }))}
+        />
+      )}
       {reading && commit && (
         <SourceViewer
           repo={repo}

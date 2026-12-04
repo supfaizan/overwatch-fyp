@@ -1,5 +1,5 @@
 import { api } from '@/shared/api/client';
-import type { GraphView, ViewOptions, ViewQuery } from './types';
+import type { BlastRadius, GraphView, ViewOptions, ViewQuery } from './types';
 
 // a POST because the body carries the open containers; it reads and changes nothing
 export const getGraphView = (repoFullName: string, query: ViewQuery) => {
@@ -8,4 +8,10 @@ export const getGraphView = (repoFullName: string, query: ViewQuery) => {
 
 export const getViewOptions = () => {
   return api.get<ViewOptions>('/graph/view/options');
+};
+
+export const getBlastRadius = (repoFullName: string, path: string) => {
+  return api.get<BlastRadius>('/graph/blast-radius', {
+    params: { repo_full_name: repoFullName, path },
+  });
 };

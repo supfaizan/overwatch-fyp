@@ -92,6 +92,8 @@ export type ViewOptions = {
   page_size: number;
   max_nodes: number;
   max_expanded: number;
+  /** whether the backend answers blast radius requests; absent from one that predates it */
+  blast_radius_enabled?: boolean;
 };
 
 export type ViewQuery = { expand: string[]; reveal: string[] };
@@ -110,6 +112,8 @@ export type BlastRadiusFile = {
   similarity: number | null;
   /** plain-English reasons, ready to show */
   reasons: string[];
+  /** the diagram has it (code the indexer read), so it can be shown there; not a config file or lockfile */
+  on_diagram: boolean;
 };
 
 export type BlastRadius = {

@@ -96,16 +96,20 @@ export function useWalkthrough(repo: string) {
 }
 
 /**
- * The files most likely to need changing with `path`, and why; off while there's no path. Asks again
- * for a while if the backend is still reading the repo's history.
+ * The files most likely to need changing with `path`, and why; off while there's no path, and unless
+ * the backend says it has blast radius switched on. Asks again for a while if the backend is still
+ * reading the repo's history.
  */
 export function useBlastRadius(repo: string, path: string | null) {
+  const { data: options } = useViewOptions();
+
   return useQuery({
     queryKey: keys.blastRadius(repo, path ?? ''),
     queryFn: () => {
       return dashboardApi.getBlastRadius(repo, path ?? '');
     },
-    enabled: path !== null,
+    // never asked of a backend that hasn't said it's on: no request per click that's sure to be refused
+    enabled: path !== null && options?.blast_radius_enabled === true,
     // another file's answer stays as placeholder, so a panel already showing stays up while it loads
     placeholderData: keepPreviousData,
     // switched off, or a file not indexed, answers the same on a retry; anything else retries once

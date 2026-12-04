@@ -26,8 +26,9 @@ type Pin = { subject: string; from: string | null; ids: string[] };
 /**
  * The files most likely to need changing with `path` (the selected file, or a selected symbol's
  * file), and why. Shows nothing without a path, before the first answer, or when the server has the
- * feature switched off. Clicking a file shows it on the diagram; Escape or × hides the panel until
- * another file is selected.
+ * feature switched off. Clicking a file shows it on the diagram (files the diagram doesn't have, like
+ * config files, are listed but not clickable); Escape or × hides the panel until another file is
+ * selected.
  */
 export default function BlastRadiusPanel({ repo, path }: { repo: string; path: string | null }) {
   const selected = useViewStore((state) => {
@@ -45,6 +46,10 @@ export default function BlastRadiusPanel({ repo, path }: { repo: string; path: s
     setPin(null);
   }
   const subject = pinned ? pin.subject : path;
+  // hidden only for the file it was hidden on: selecting another brings it back
+  if (dismissed !== null && dismissed !== subject) {
+    setDismissed(null);
+  }
   const { data, isPending, isPlaceholderData, isError, error, refetch } = useBlastRadius(
     repo,
     subject,
@@ -83,33 +88,49 @@ export default function BlastRadiusPanel({ repo, path }: { repo: string; path: s
           {data.files.map((file) => {
             const current = selected === `${repo}:${file.path}`;
             const slash = file.path.lastIndexOf('/');
+            const label = (
+              <>
+                <span className="min-w-0 flex-1 truncate">
+                  <span className="font-medium">{file.path.slice(slash + 1)}</span>
+                  {slash > 0 && (
+                    <span className="text-muted">{` ${file.path.slice(0, slash)}`}</span>
+                  )}
+                </span>
+                {/* the reasons say it in words; the share is for scanning down the list */}
+                {file.co_changes > 0 && (
+                  <span aria-hidden className="shrink-0 font-medium text-primary tabular-nums">
+                    {Math.round(file.together_share * 100)}%
+                  </span>
+                )}
+              </>
+            );
             return (
               <li
                 key={file.path}
                 className={cn('rounded-md px-2 py-1.5', current && 'bg-fill-active')}
               >
-                <button
-                  type="button"
-                  title={`Show ${file.path} on the diagram`}
-                  aria-current={current || undefined}
-                  onClick={() => {
-                    return show(file.path);
-                  }}
-                  className="flex w-full min-w-0 cursor-pointer items-baseline gap-2 rounded-sm text-left font-mono text-xs hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
-                >
-                  <span className="min-w-0 flex-1 truncate">
-                    <span className="font-medium">{file.path.slice(slash + 1)}</span>
-                    {slash > 0 && (
-                      <span className="text-muted">{` ${file.path.slice(0, slash)}`}</span>
-                    )}
-                  </span>
-                  {/* the reasons say it in words; the share is for scanning down the list */}
-                  {file.co_changes > 0 && (
-                    <span aria-hidden className="shrink-0 font-medium text-primary tabular-nums">
-                      {Math.round(file.together_share * 100)}%
-                    </span>
+                {file.on_diagram
+                  ? (
+                    <button
+                      type="button"
+                      title={`Show ${file.path} on the diagram`}
+                      aria-current={current || undefined}
+                      onClick={() => {
+                        return show(file.path);
+                      }}
+                      className="flex w-full min-w-0 cursor-pointer items-baseline gap-2 rounded-sm text-left font-mono text-xs hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
+                    >
+                      {label}
+                    </button>
+                  )
+                  : (
+                    <div
+                      title={`${file.path} isn't code the diagram shows`}
+                      className="flex w-full min-w-0 items-baseline gap-2 font-mono text-xs"
+                    >
+                      {label}
+                    </div>
                   )}
-                </button>
                 {file.reasons.length > 0 && (
                   <ul className="mt-0.5 flex flex-col gap-0.5 text-xs text-muted">
                     {file.reasons.map((reason) => {

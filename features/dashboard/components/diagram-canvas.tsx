@@ -52,6 +52,10 @@ const edgeTypes = { strand: WebStrand, relation: WebRelation };
 
 // past 1, a small graph would be blown up to fill the canvas
 const FIT = { padding: 0.18, minZoom: 0.55, maxZoom: 1 };
+/** how far out the user can zoom */
+const MIN_ZOOM = 0.2;
+/** a focused node is shown with room around it, but not blown up past this */
+const FOCUS = { padding: 0.6, maxZoom: 1.2 };
 /** a walkthrough step within this share of the view's half-size from its middle is left where it is */
 const FOLLOW_MARGIN = 0.35;
 /** the least zoom a walkthrough step is shown at, so its name and number can be read */
@@ -362,7 +366,7 @@ export default function DiagramCanvas({ repo, diagram }: { repo: string; diagram
           fitView
           fitViewOptions={FIT}
           onlyRenderVisibleElements={dense}
-          minZoom={0.2}
+          minZoom={MIN_ZOOM}
           maxZoom={1.6}
           colorMode={resolvedTheme === 'dark' ? 'dark' : 'light'}
           proOptions={{ hideAttribution: true }}
@@ -475,7 +479,7 @@ function FocusOnRequest(
   const request = useViewStore((state) => {
     return state.focusRequest;
   });
-  const { fitView, getNode, getViewport, setCenter } = useReactFlow();
+  const { getNode, getViewport, setCenter, setViewport } = useReactFlow();
   const measured = useNodesInitialized();
   const width = useStore((state) => {
     return state.width;
@@ -503,12 +507,8 @@ function FocusOnRequest(
     if (!target) {
       return;
     }
-    if (!request.follow) {
-      void fitView({ nodes: [{ id: target }], padding: 0.6, maxZoom: 1.2, duration: 300 });
-      return;
-    }
-    // a walkthrough step: pan only when it's off the middle of the view, or too small to read, so
-    // stepping through doesn't swing the view about. Where it's headed, not where a glide has it now
+    // where it's headed, not where a glide has it now: a folder that just opened has its contents
+    // still gliding out of it, so React Flow's own position for them is near the folder
     const position = nodes.find((node) => {
       return node.id === target;
     })?.position;
@@ -516,10 +516,17 @@ function FocusOnRequest(
     if (!position) {
       return;
     }
-    const centre = {
-      x: position.x + (size?.width ?? 0) / 2,
-      y: position.y + (size?.height ?? 0) / 2,
-    };
+    const box = { ...position, width: size?.width ?? 0, height: size?.height ?? 0 };
+    if (!request.follow) {
+      void setViewport(
+        getViewportForBounds(box, width, height, MIN_ZOOM, FOCUS.maxZoom, FOCUS.padding),
+        { duration: 300 },
+      );
+      return;
+    }
+    // a walkthrough step: pan only when it's off the middle of the view, or too small to read, so
+    // stepping through doesn't swing the view about
+    const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     const { x, y, zoom } = getViewport();
     const onScreen = { x: centre.x * zoom + x, y: centre.y * zoom + y };
     const inView = Math.abs(onScreen.x - width / 2) < width * FOLLOW_MARGIN
@@ -539,10 +546,10 @@ function FocusOnRequest(
     signature,
     width,
     height,
-    fitView,
     getNode,
     getViewport,
     setCenter,
+    setViewport,
   ]);
 
   return null;

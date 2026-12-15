@@ -2,12 +2,13 @@
 
 import { ApiError } from '@/shared/api/envelope';
 import { isRunning, JOB_POLL_MS } from '@/shared/lib/job-status';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect } from 'react';
 import * as dashboardApi from './api';
 import { ancestorsOf } from './lib/ancestors';
 import { BLAST_RADIUS_ERROR } from './lib/blast-radius';
 import { useViewStore } from './store';
+import type { ViewOptions } from './types';
 
 const keys = {
   viewOptions: ['graph', 'view-options'] as const,
@@ -102,11 +103,22 @@ export function useWalkthrough(repo: string) {
  */
 export function useBlastRadius(repo: string, path: string | null) {
   const { data: options } = useViewOptions();
+  const queryClient = useQueryClient();
 
   return useQuery({
     queryKey: keys.blastRadius(repo, path ?? ''),
-    queryFn: () => {
-      return dashboardApi.getBlastRadius(repo, path ?? '');
+    queryFn: async () => {
+      try {
+        return await dashboardApi.getBlastRadius(repo, path ?? '');
+      } catch (error) {
+        // switched off since the options were read: they learn it, so the diagram acts as with it off
+        if (error instanceof ApiError && error.errorCode === BLAST_RADIUS_ERROR.unavailable) {
+          queryClient.setQueryData<ViewOptions>(keys.viewOptions, (current) => {
+            return current && { ...current, blast_radius_enabled: false };
+          });
+        }
+        throw error;
+      }
     },
     // never asked of a backend that hasn't said it's on: no request per click that's sure to be refused
     enabled: path !== null && options?.blast_radius_enabled === true,

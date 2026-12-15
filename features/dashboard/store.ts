@@ -11,6 +11,8 @@ type ViewState = {
   revealed: string[];
   hovered: string | null;
   selected: string | null;
+  /** counts every `select` (a click), so a focus landing on a node can be told from a click on it */
+  picks: number;
   /** nodes the chat is pointing at; anything drawn that holds one is lit */
   highlighted: string[];
   /**
@@ -94,6 +96,7 @@ export const useViewStore = create<ViewState>((set) => {
     revealed: [],
     hovered: null,
     selected: null,
+    picks: 0,
     highlighted: [],
     focusRequest: null,
     walk: null,
@@ -140,7 +143,7 @@ export const useViewStore = create<ViewState>((set) => {
     },
     select: (selected) => {
       return set((state) => {
-        return { selected, walk: paused(state.walk) };
+        return { selected, picks: state.picks + 1, walk: paused(state.walk) };
       });
     },
     highlight: (highlighted) => {

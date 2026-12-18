@@ -1,7 +1,7 @@
 // mirrors the backend schemas (app/github, app/jira, app/onboarding)
 
 import type { JobStatus } from '@/shared/lib/job-status';
-import type { AccessStatus } from '@/shared/repos/types';
+import type { AccessStatus, IndexProgress } from '@/shared/repos/types';
 import type { Role } from '@/shared/workspaces/types';
 
 export type OnboardingRepo = {
@@ -10,6 +10,9 @@ export type OnboardingRepo = {
   parse_error: string | null;
   access_status: AccessStatus;
   graph_stats: { files?: number } | null;
+  // optional: a backend from before progress and cancelling sends neither
+  progress?: IndexProgress | null;
+  index_cancelled?: boolean;
 };
 
 export type OnboardingStatus = {

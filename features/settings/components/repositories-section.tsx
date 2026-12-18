@@ -11,6 +11,7 @@ import Tooltip from '@/shared/components/tooltip';
 import { isRunning } from '@/shared/lib/job-status';
 import AddRepoDialog from '@/shared/repos/add-repo-dialog';
 import { useConnectedRepos, useInstallations } from '@/shared/repos/hooks';
+import IndexProgress from '@/shared/repos/index-progress';
 import { ACCESS_STATUS, type ConnectedRepo } from '@/shared/repos/types';
 import { useCurrentWorkspace } from '@/shared/workspaces/hooks';
 import { hasRole } from '@/shared/workspaces/lib';
@@ -78,7 +79,14 @@ export default function RepositoriesSection() {
             : (
               <ul className="divide-y divide-border">
                 {repos.data.map((repo) => {
-                  return <RepoRow key={repo.repo_full_name} repo={repo} canDisconnect={isAdmin} />;
+                  return (
+                    <RepoRow
+                      key={repo.repo_full_name}
+                      repo={repo}
+                      canDisconnect={isAdmin}
+                      updatedAt={repos.dataUpdatedAt}
+                    />
+                  );
                 })}
               </ul>
             )}
@@ -105,7 +113,13 @@ export default function RepositoriesSection() {
   );
 }
 
-function RepoRow({ repo, canDisconnect }: { repo: ConnectedRepo; canDisconnect: boolean }) {
+function RepoRow(
+  { repo, canDisconnect, updatedAt }: {
+    repo: ConnectedRepo;
+    canDisconnect: boolean;
+    updatedAt: number;
+  },
+) {
   const reindex = useReindexRepo();
   const disconnect = useDisconnectRepo();
   const running = isRunning(repo.parse_status);
@@ -120,6 +134,8 @@ function RepoRow({ repo, canDisconnect }: { repo: ConnectedRepo; canDisconnect: 
           {repo.default_branch}
           {files !== undefined && ` · ${files} files`}
           {repo.parse_error && ` · ${repo.parse_error}`}
+          {/* a cancelled first index says so in its error */}
+          {repo.index_cancelled && !repo.parse_error && ' · Last re-index cancelled'}
         </p>
       </div>
       {repo.access_status === ACCESS_STATUS.active
@@ -181,6 +197,16 @@ function RepoRow({ repo, canDisconnect }: { repo: ConnectedRepo; canDisconnect: 
           />
         )}
       </div>
+      {running && (
+        <div className="basis-full pl-7">
+          <IndexProgress
+            repoFullName={repo.repo_full_name}
+            progress={repo.progress}
+            firstIndex={repo.indexed_at === null}
+            updatedAt={updatedAt}
+          />
+        </div>
+      )}
     </li>
   );
 }

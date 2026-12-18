@@ -1,5 +1,12 @@
 import { isRunning as isJobRunning } from '@/shared/lib/job-status';
-import { ACCESS_STATUS, type ConnectedRepo } from './types';
+import {
+  ACCESS_STATUS,
+  type ConnectedRepo,
+  INDEX_STAGE,
+  type IndexProgress,
+  type IndexStage,
+  type SlowService,
+} from './types';
 
 export const isRunning = (repo: Pick<ConnectedRepo, 'parse_status'>) => {
   return isJobRunning(repo.parse_status);
@@ -78,4 +85,64 @@ export function saveLastRepo(userId: string, workspaceId: string, repoFullName: 
   } catch {
     // storage blocked: the dashboard just opens the first repo next time
   }
+}
+
+const stageLabels: Record<IndexStage, string> = {
+  downloading: 'Downloading the code',
+  reading: 'Reading the files',
+  saving: 'Saving the diagram',
+  cleaning: 'Tidying up',
+  embedding: 'Making the code searchable',
+};
+
+const count = (value: number) => {
+  return value.toLocaleString('en-US');
+};
+
+/** What a running index is doing, e.g. "Saving the diagram · 2,400 of 3,256". */
+export function progressText(progress: IndexProgress | null | undefined): string {
+  if (!progress?.stage) {
+    return 'Starting';
+  }
+  // a step a newer backend added reads as plain indexing
+  const label = stageLabels[progress.stage] ?? 'Indexing';
+  if (progress.total === null || progress.total === 0) {
+    return label;
+  }
+  // the files are read all at once, so there's no "x of y" worth showing
+  if (progress.stage === INDEX_STAGE.reading) {
+    return `Reading ${count(progress.total)} ${progress.total === 1 ? 'file' : 'files'}`;
+  }
+  return `${label} · ${count(Math.min(progress.done, progress.total))} of ${count(progress.total)}`;
+}
+
+/** How long it has run, roughly: "40 s", "4 min", "1 h 5 min". */
+export function elapsedText(seconds: number): string {
+  if (seconds < 60) {
+    return `${Math.max(0, Math.floor(seconds))} s`;
+  }
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) {
+    return `${minutes} min`;
+  }
+  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}
+
+const slowNames: Record<SlowService, string> = {
+  github: 'GitHub is',
+  graph_database: 'the graph database is',
+  embeddings: 'the embeddings service is',
+};
+
+/** The server-side slow warning: the index itself is waiting on a slow service. */
+export function slowText(service: SlowService): string {
+  const name = slowNames[service] ?? 'a service is';
+  return `Taking longer than usual: ${name} responding slowly. It will still finish.`;
+}
+
+/** No fresh status for this long, while it's polled every few seconds, means the user's connection is slow. */
+export const LAGGING_AFTER_MS = 10_000;
+
+export function isLagging(updatedAt: number, now: number): boolean {
+  return now - updatedAt > LAGGING_AFTER_MS;
 }

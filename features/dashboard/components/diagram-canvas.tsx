@@ -20,6 +20,8 @@ import Banner from '@/shared/components/banner';
 import Button from '@/shared/components/button';
 import Spinner from '@/shared/components/spinner';
 import { isRunning, JOB_STATUS } from '@/shared/lib/job-status';
+import { useConnectedRepos } from '@/shared/repos/hooks';
+import IndexProgress from '@/shared/repos/index-progress';
 import { useTheme } from 'next-themes';
 import Link from 'next/link';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
@@ -297,15 +299,10 @@ export default function DiagramCanvas({ repo, diagram }: { repo: string; diagram
         </Notice>
       );
     }
-    const indexing = isRunning(status);
-    return (
-      <Notice>
-        {indexing && <Spinner className="size-5 text-muted" />}
-        {indexing
-          ? 'Indexing the repository. The diagram appears when the first pass finishes.'
-          : 'Nothing to draw at this level.'}
-      </Notice>
-    );
+    if (isRunning(status)) {
+      return <IndexingNotice repo={repo} />;
+    }
+    return <Notice>Nothing to draw at this level.</Notice>;
   }
 
   return (
@@ -398,6 +395,31 @@ export default function DiagramCanvas({ repo, diagram }: { repo: string; diagram
         />
       )}
     </div>
+  );
+}
+
+/** The first index is still running: how far it's got, from the polled repo list. */
+function IndexingNotice({ repo }: { repo: string }) {
+  const repos = useConnectedRepos();
+  const connected = repos.data?.find((candidate) => {
+    return candidate.repo_full_name === repo;
+  });
+  return (
+    <Notice>
+      <p>Indexing the repository. The diagram appears when the first pass finishes.</p>
+      {connected
+        ? (
+          <div className="w-full max-w-md text-left text-foreground">
+            <IndexProgress
+              repoFullName={repo}
+              progress={connected.progress}
+              firstIndex={connected.indexed_at === null}
+              updatedAt={repos.dataUpdatedAt}
+            />
+          </div>
+        )
+        : <Spinner className="size-5 text-muted" />}
+    </Notice>
   );
 }
 

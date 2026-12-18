@@ -5,4 +5,5 @@ export const ERROR_CODE = {
   networkError: 'network_error',
   workspaceNotFound: 'workspace_not_found',
   githubNeedsReauth: 'github_needs_reauth',
+  indexNotRunning: 'index_not_running',
 } as const;

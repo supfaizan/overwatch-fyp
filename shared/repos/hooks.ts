@@ -1,6 +1,7 @@
 'use client';
 
 import type { ApiError } from '@/shared/api/envelope';
+import { ERROR_CODE } from '@/shared/api/error-codes';
 import { queryKeys } from '@/shared/api/query-keys';
 import { JOB_POLL_MS } from '@/shared/lib/job-status';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -68,6 +69,27 @@ export function useConnectRepo(onConnected: (repo: ConnectedRepo) => void) {
       onConnected(repo);
     },
     onError: (error) => {
+      return toast.error(error.message);
+    },
+  });
+}
+
+/** Stop a repo's running index; it stops within seconds, and the polled status shows it. */
+export function useCancelIndex() {
+  const queryClient = useQueryClient();
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.github });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.onboardingStatus });
+  };
+  return useMutation<ConnectedRepo, ApiError, string>({
+    mutationFn: reposApi.cancelIndex,
+    onSuccess: refresh,
+    onError: (error) => {
+      refresh();
+      // it finished (or failed) between the last status and the click: the refresh shows which
+      if (error.errorCode === ERROR_CODE.indexNotRunning) {
+        return toast.info('Indexing had already finished.');
+      }
       return toast.error(error.message);
     },
   });

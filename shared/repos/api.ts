@@ -14,6 +14,9 @@ export const getInstallations = () => {
 export const connectRepo = (repoFullName: string) => {
   return api.post<ConnectedRepo>('/github/repos/connect', { repo_full_name: repoFullName });
 };
+export const cancelIndex = (repoFullName: string) => {
+  return api.post<ConnectedRepo>(`/github/repos/${repoFullName}/index/cancel`);
+};
 
 /** Where a "connect GitHub" round trip comes back to; the backend only redirects to these. */
 export type GithubLinkReturn = 'onboarding' | 'settings' | 'profile';

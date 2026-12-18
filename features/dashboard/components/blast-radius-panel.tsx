@@ -219,6 +219,7 @@ function BlastRadiusFiles(
           {data.files.map((file) => {
             const { title, onClick, current = false } = action(file);
             const slash = file.path.lastIndexOf('/');
+            // no number beside the name: the order says how likely each file is, the reasons say why
             const label = (
               <>
                 <span className="min-w-0 flex-1 truncate">
@@ -227,12 +228,6 @@ function BlastRadiusFiles(
                     <span className="text-muted">{` ${file.path.slice(0, slash)}`}</span>
                   )}
                 </span>
-                {/* the reasons say it in words; the share is for scanning down the list */}
-                {file.co_changes > 0 && (
-                  <span aria-hidden className="shrink-0 font-medium text-primary tabular-nums">
-                    {Math.round(file.together_share * 100)}%
-                  </span>
-                )}
               </>
             );
             return (

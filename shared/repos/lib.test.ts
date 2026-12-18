@@ -138,6 +138,15 @@ describe('progressText', () => {
     expect(progressText(progress({ done: 4000 }))).toBe('Saving the diagram · 3,256 of 3,256');
   });
 
+  it('names the blast-radius steps', () => {
+    expect(progressText(progress({ stage: 'history', total: null }))).toBe(
+      'Looking at past changes',
+    );
+    expect(progressText(progress({ stage: 'training', total: null }))).toBe(
+      'Learning from past changes',
+    );
+  });
+
   it('says it is starting before the first report', () => {
     expect(progressText(null)).toBe('Starting');
     expect(progressText(progress({ stage: null }))).toBe('Starting');

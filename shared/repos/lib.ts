@@ -93,6 +93,8 @@ const stageLabels: Record<IndexStage, string> = {
   saving: 'Saving the diagram',
   cleaning: 'Tidying up',
   embedding: 'Making the code searchable',
+  history: 'Looking at past changes',
+  training: 'Learning from past changes',
 };
 
 const count = (value: number) => {

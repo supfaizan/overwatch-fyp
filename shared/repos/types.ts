@@ -17,6 +17,9 @@ export const INDEX_STAGE = {
   saving: 'saving',
   cleaning: 'cleaning',
   embedding: 'embedding',
+  // blast radius, when it's on
+  history: 'history',
+  training: 'training',
 } as const;
 
 export type IndexStage = (typeof INDEX_STAGE)[keyof typeof INDEX_STAGE];

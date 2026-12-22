@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { toIsoDay } from '@/shared/lib/time';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   arrange,
   BACKLOG_SECTION,
@@ -23,6 +24,7 @@ import {
   presetOf,
   priorityLevel,
   sectionDrop,
+  sprintInstant,
   statusOptions,
   unreachableColumns,
   zoneId,
@@ -568,5 +570,16 @@ describe('itemLink', () => {
     expect(new URL(itemLink('https://app.test/board', 'b 1', 'A&B')).searchParams.get('item')).toBe(
       'A&B',
     );
+  });
+});
+
+describe('sprintInstant', () => {
+  afterEach(() => {
+    return vi.unstubAllEnvs();
+  });
+
+  it.each(['America/Los_Angeles', 'UTC', 'Asia/Karachi'])('keeps the picked day in %s', (zone) => {
+    vi.stubEnv('TZ', zone);
+    expect(toIsoDay(new Date(sprintInstant('2026-03-02')))).toBe('2026-03-02');
   });
 });

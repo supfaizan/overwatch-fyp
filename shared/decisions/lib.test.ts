@@ -33,6 +33,10 @@ describe('evidenceHref', () => {
   it('has no in-app page for a chat conversation', () => {
     expect(evidenceHref(evidence({ kind: 'chat_thread' }))).toBeNull();
   });
+
+  it('has no in-app page for a meeting', () => {
+    expect(evidenceHref(evidence({ kind: 'meeting' }))).toBeNull();
+  });
 });
 
 describe('matchLabel', () => {

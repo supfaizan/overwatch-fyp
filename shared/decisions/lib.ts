@@ -82,7 +82,7 @@ export function evidenceHref(evidence: Evidence): string | null {
   if (evidence.kind === EVIDENCE_KIND.document) {
     return `/documents/${evidence.ref_id}`;
   }
-  if (evidence.kind === EVIDENCE_KIND.chatThread) {
+  if (evidence.kind === EVIDENCE_KIND.chatThread || evidence.kind === EVIDENCE_KIND.meeting) {
     return null;
   }
   // the board's address params (features/board): which board, and which item is open

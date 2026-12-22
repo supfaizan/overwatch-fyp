@@ -21,6 +21,7 @@ import {
   FileText,
   Ticket,
   Trash,
+  UsersThree,
   Warning,
 } from '@phosphor-icons/react/ssr';
 import Link from 'next/link';
@@ -35,6 +36,7 @@ const KIND_ICONS = {
   [EVIDENCE_KIND.workItem]: Ticket,
   [EVIDENCE_KIND.document]: FileText,
   [EVIDENCE_KIND.chatThread]: ChatsCircle,
+  [EVIDENCE_KIND.meeting]: UsersThree,
 };
 
 type SourcesEvidenceProps = {

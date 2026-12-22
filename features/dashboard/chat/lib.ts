@@ -121,13 +121,13 @@ export function mentionQuery(text: string, caret: number): { term: string; start
   return { term: match[1], start: caret - match[1].length - 1 };
 }
 
-/** The mentions still present in the text: deleting `@name` drops its node too. */
+/** The mentions still present in the text: deleting `@name` drops its node too, a full stop after it doesn't. */
 export function keptMentions(text: string, mentions: Mention[]): Mention[] {
   const seen = new Set<string>();
   return mentions.filter((mention) => {
     if (
       seen.has(mention.nodeId)
-      || !new RegExp(`@${escapeRegExp(mention.name)}(?![\\w.$-])`).test(text)
+      || !new RegExp(`@${escapeRegExp(mention.name)}(?![\\w$-]|\\.\\w)`).test(text)
     ) {
       return false;
     }

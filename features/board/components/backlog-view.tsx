@@ -372,7 +372,15 @@ function Row(
     onOpen: (item: WorkItem) => void;
   },
 ) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({
     id: item.id,
     disabled: !editable,
   });
@@ -382,7 +390,13 @@ function Row(
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn('list-none', isDragging && 'opacity-40')}
     >
-      <RowBody item={item} onOpen={onOpen} attributes={attributes} listeners={listeners} />
+      <RowBody
+        item={item}
+        onOpen={onOpen}
+        attributes={attributes}
+        listeners={listeners}
+        activatorRef={setActivatorNodeRef}
+      />
     </li>
   );
 }
@@ -393,12 +407,17 @@ type RowBodyProps = {
   onOpen: (item: WorkItem) => void;
   attributes?: DraggableAttributes;
   listeners?: DraggableSyntheticListeners;
+  /** Marks the row as what a keyboard drag starts from, so keys on its title still open it. */
+  activatorRef?: (element: HTMLElement | null) => void;
 };
 
-const RowBody = memo(function RowBody({ item, onOpen, attributes, listeners }: RowBodyProps) {
+const RowBody = memo(function RowBody(
+  { item, onOpen, attributes, listeners, activatorRef }: RowBodyProps,
+) {
   const type = typeOf(useWorkItemTypes().data, item.type_id);
   return (
     <div
+      ref={activatorRef}
       {...attributes}
       {...listeners}
       className="flex items-center gap-3 rounded-md border border-border bg-surface px-3 py-2 text-sm"

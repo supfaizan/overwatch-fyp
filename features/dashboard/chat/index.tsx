@@ -98,11 +98,12 @@ export default function ChatPanel(
       endWalk();
       select(null);
     }
+    // an answer still being written belongs to the conversation being left
+    ask.reset();
     setConversationId(id);
   };
   const startNew = () => {
     openConversation(null);
-    ask.reset();
   };
 
   const send = async (question: string, mentionedNodeIds: string[]) => {
@@ -174,7 +175,8 @@ export default function ChatPanel(
                     <DropdownMenuItem
                       key={item.id}
                       onSelect={() => {
-                        return openConversation(item.id);
+                        // the open one stays as it is, with any answer being written
+                        return item.id !== conversationId && openConversation(item.id);
                       }}
                     >
                       <span className="truncate">{item.title}</span>

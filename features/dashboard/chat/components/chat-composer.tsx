@@ -93,6 +93,10 @@ export default function ChatComposer({ repo, pending, onSend, onStop }: ChatComp
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    // Enter that picks a word in an input method isn't Enter in the chat
+    if (event.nativeEvent.isComposing) {
+      return;
+    }
     if (options.length > 0) {
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();

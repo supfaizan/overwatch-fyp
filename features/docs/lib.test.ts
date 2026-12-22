@@ -18,11 +18,14 @@ import {
 
 const CONFLICT = new Error('conflict');
 
-function setup(save: () => Promise<void>) {
+function setup(save: (content: string) => Promise<void>, read: () => string | null = () => {
+  return 'content';
+}) {
   const statuses: SaveStatus[] = [];
   const autosave = createAutosave({
     delay: 1000,
     retryDelay: 5000,
+    read,
     save,
     isConflict: (e) => {
       return e === CONFLICT;
@@ -37,7 +40,7 @@ function setup(save: () => Promise<void>) {
 /** A save that waits until `finish` is called. */
 function pendingSave() {
   const finishes: (() => void)[] = [];
-  const save = vi.fn(() => {
+  const save = vi.fn((_content: string) => {
     return new Promise<void>((resolve) => {
       return finishes.push(resolve);
     });
@@ -134,6 +137,37 @@ describe('createAutosave', () => {
     await autosave.flush();
     autosave.change();
     await autosave.flush();
+
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('saves an edit made during a save when the page is left before that save finishes', async () => {
+    const { save, finish } = pendingSave();
+    let page: string | null = 'first';
+    const { autosave } = setup(save, () => {
+      return page;
+    });
+
+    autosave.change();
+    await vi.advanceTimersByTimeAsync(1000);
+    page = 'second';
+    autosave.change();
+    void autosave.leave();
+    page = null;
+    finish();
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(save.mock.calls).toEqual([['first'], ['second']]);
+  });
+
+  it('saves at once when the page is left, and nothing once it is saved', async () => {
+    const save = vi.fn().mockResolvedValue(undefined);
+    const { autosave } = setup(save);
+
+    autosave.change();
+    await autosave.leave();
+    await autosave.leave();
+    await vi.advanceTimersByTimeAsync(10_000);
 
     expect(save).toHaveBeenCalledTimes(1);
   });

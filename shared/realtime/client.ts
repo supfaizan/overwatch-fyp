@@ -321,6 +321,11 @@ export class RealtimeClient {
   }
 
   private onOnline = (): void => {
+    // a short drop can leave the socket working: nothing to reconnect, so only the status moves back
+    if (this.ready) {
+      this.setStatus('open');
+      return;
+    }
     this.attempt = 0;
     this.connect();
   };

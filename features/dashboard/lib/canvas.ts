@@ -1,3 +1,4 @@
+import { JOB_STATUS } from '@/shared/lib/job-status';
 import type { Canvas, CanvasNode, GraphView } from '../types';
 import { moduleTints } from './appearance';
 import { mergeByPair } from './edges';
@@ -7,6 +8,15 @@ import { layoutPositions } from './layout';
 /** The two ways to draw a view: a force-directed web, or the folder tree top to bottom. */
 export const DIAGRAM = { graph: 'graph', tree: 'tree' } as const;
 export type Diagram = (typeof DIAGRAM)[keyof typeof DIAGRAM];
+
+/**
+ * Whether there's a finished graph to draw. A first index saves its graph piece by piece and names its
+ * version last, so nodes without one are only part of it; a re-index keeps the last version up.
+ */
+export function isDrawable(view: GraphView): boolean {
+  return view.nodes.length > 0
+    && (view.graph_version !== null || view.parse_status === JOB_STATUS.done);
+}
 
 /**
  * Lay a view out for React Flow. Edges are merged first, so layout and drawing agree on the lines.

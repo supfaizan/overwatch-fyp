@@ -63,6 +63,7 @@ Data flow: `hooks.ts useGraphView` fetches the raw `GraphView` (React Query, key
 
 ### Reading a file (both views)
 
+- A first index saves its graph piece by piece and sets `graph_version` last, so `isDrawable` (`lib/canvas.ts`) keeps the diagram hidden, with the progress shown, until then. A re-index keeps the last graph up.
 - Clicking a File node selects it and opens the whole file in `chat/components/source-viewer.tsx`, at the indexed commit (`graph_version`). Clicking a Symbol opens its file with its lines marked; the API sends `path`, `start_line` and `end_line` for symbols.
 - Resting on such a node for `PREFETCH_DWELL_MS` prefetches the file (`usePrefetchSource`), sharing the chat's per-commit cache.
 - Double-click no longer opens files or symbols on the diagram (a click reads them); their caret still does. Folders still open on double-click.

@@ -11,6 +11,7 @@ import IndexProgress from '@/shared/repos/index-progress';
 import { ACCESS_STATUS } from '@/shared/repos/types';
 import { useRouter } from 'next/navigation';
 import { useOnboardingStatus, useReindexRepo } from '../hooks';
+import { hasReachableRepo } from '../steps';
 import type { OnboardingRepo } from '../types';
 import StepCard from './step-card';
 
@@ -21,16 +22,16 @@ export default function IndexingStep() {
   return (
     <StepCard
       title="Indexing your code"
-      description="We're reading the repository and building its architecture graph. Large repositories take a few minutes."
+      description="We're reading the repository and building its architecture graph. Large repositories take a few minutes, and it keeps going in the background, so there's no need to wait here."
       actions={
         <Button
           variant="primary"
-          disabled={!status.data?.ready}
+          disabled={!status.data || !hasReachableRepo(status.data)}
           onClick={() => {
-            return router.push('/onboarding/ready');
+            return router.push('/dashboard');
           }}
         >
-          Continue
+          Go to dashboard
         </Button>
       }
     >

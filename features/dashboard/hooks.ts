@@ -1,12 +1,13 @@
 'use client';
 
 import { ApiError } from '@/shared/api/envelope';
-import { isRunning, JOB_POLL_MS } from '@/shared/lib/job-status';
+import { isRunning, JOB_POLL_MS, JOB_STATUS } from '@/shared/lib/job-status';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect } from 'react';
 import * as dashboardApi from './api';
 import { ancestorsOf } from './lib/ancestors';
 import { BLAST_RADIUS_ERROR } from './lib/blast-radius';
+import { isDrawable } from './lib/canvas';
 import { useViewStore } from './store';
 import type { ViewOptions } from './types';
 
@@ -60,10 +61,15 @@ export function useGraphView(repo: string) {
     refetchInterval: ({ state }) => {
       return isRunning(state.data?.parse_status) ? JOB_POLL_MS : false;
     },
+    // a failed index may have been retried from Settings since, and nothing polls until that's known
+    refetchOnMount: ({ state }) => {
+      return state.data?.parse_status === JOB_STATUS.failed ? 'always' : true;
+    },
   });
 
-  // the server decides what is actually open; adopt ignores an unchanged set, so this settles at once
-  const open = result.data?.expanded;
+  // the server decides what is actually open; adopt ignores an unchanged set, so this settles at once.
+  // not while a first index is saving: what's open in part of a graph isn't what will be in all of it
+  const open = result.data && isDrawable(result.data) ? result.data.expanded : undefined;
   useEffect(() => {
     if (open) {
       adopt(open.map((container) => {

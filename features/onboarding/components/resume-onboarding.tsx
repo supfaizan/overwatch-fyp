@@ -19,7 +19,7 @@ export default function ResumeOnboarding() {
       return;
     }
     const step = currentStep(status.data, isJiraSkipped());
-    router.replace(step === 'ready' ? '/dashboard' : `/onboarding/${step}`);
+    router.replace(step ? `/onboarding/${step}` : '/dashboard');
   }, [status.data, router]);
 
   if (status.isError) {

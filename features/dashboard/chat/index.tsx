@@ -91,8 +91,14 @@ export default function ChatPanel(
     }
   }, [lost, key]);
 
+  // counts moves to another conversation, so a question left behind isn't put in that one's box
+  const switches = useRef(0);
+
   // another conversation's walkthrough, and the step it left selected, have nothing to do with this one
   const openConversation = (id: string | null) => {
+    if (id !== null) {
+      switches.current += 1;
+    }
     const { walk, endWalk, select } = useViewStore.getState();
     if (walk) {
       endWalk();
@@ -107,6 +113,7 @@ export default function ChatPanel(
   };
 
   const send = async (question: string, mentionedNodeIds: string[]) => {
+    const askedAt = switches.current;
     try {
       const result = await ask.ask({
         repo_full_name: repo ?? undefined,
@@ -126,6 +133,9 @@ export default function ChatPanel(
         }),
       );
     } catch (error) {
+      if (switches.current !== askedAt) {
+        return;
+      }
       // expired or deleted elsewhere: the next question starts a new one
       if (error instanceof ApiError && error.errorCode === CONVERSATION_NOT_FOUND) {
         setConversationId(null);

@@ -85,15 +85,14 @@ export default function DocPage({ doc }: { doc: Document }) {
       return createAutosave({
         delay: SAVE_DELAY,
         retryDelay: RETRY_DELAY,
-        save: async () => {
+        read: () => {
           const current = editor.current;
-          if (!current) {
-            return;
-          }
+          return current && { content: current.getJSON(), content_md: current.getMarkdown() };
+        },
+        save: async (body) => {
           const saved = await docsApi.saveContent({
             id: doc.id,
-            content: current.getJSON(),
-            content_md: current.getMarkdown(),
+            ...body,
             base_version: baseVersion.current,
           });
           baseVersion.current = saved.version;
@@ -123,8 +122,7 @@ export default function DocPage({ doc }: { doc: Document }) {
     return () => {
       document.removeEventListener('visibilitychange', onHide);
       window.removeEventListener('beforeunload', onUnload);
-      void autosave.flush();
-      autosave.dispose();
+      void autosave.leave();
     };
   }, [autosave]);
 

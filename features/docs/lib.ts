@@ -13,13 +13,17 @@ export const SAVE_STATUS = {
 } as const;
 export type SaveStatus = (typeof SAVE_STATUS)[keyof typeof SAVE_STATUS];
 
-type AutosaveOptions = {
+/** How often a failing save is retried once its page was left: nobody is there to see it, or to fix it. */
+export const LEFT_RETRIES = 12;
+
+type AutosaveOptions<T> = {
   /** How long typing must pause before a save. */
   delay: number;
   /** How long to wait before retrying a failed save. */
   retryDelay: number;
-  /** Saves the latest content; reads it itself, so a save always sends what's newest. */
-  save: () => Promise<void>;
+  /** The content now, read as each save starts so it sends what's newest; null once there's nothing to read. */
+  read: () => T | null;
+  save: (content: T) => Promise<void>;
   isConflict: (error: unknown) => boolean;
   onStatus: (status: SaveStatus) => void;
 };
@@ -28,11 +32,16 @@ type AutosaveOptions = {
  * Saves after a pause in typing, one save at a time: edits made while a save is in flight are sent
  * by the next one, so nothing is lost and requests never overlap or arrive out of order.
  */
-export function createAutosave({ delay, retryDelay, save, isConflict, onStatus }: AutosaveOptions) {
+export function createAutosave<T>(
+  { delay, retryDelay, read, save, isConflict, onStatus }: AutosaveOptions<T>,
+) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let dirty = false;
   let saving = false;
   let stopped = false;
+  // the content as the page was left: it can't be read any more once a save in flight finishes
+  let left: T | null = null;
+  let leftRetries = 0;
 
   const clear = () => {
     clearTimeout(timer);
@@ -49,11 +58,19 @@ export function createAutosave({ delay, retryDelay, save, isConflict, onStatus }
     if (stopped || saving || !dirty) {
       return;
     }
+    // kept until it's saved, so a failed save is retried with it
+    const leaving = left;
+    const content = leaving ?? read();
     saving = true;
     dirty = false;
     onStatus(SAVE_STATUS.saving);
     try {
-      await save();
+      if (content !== null) {
+        await save(content);
+      }
+      if (left === leaving) {
+        left = null;
+      }
       onStatus(dirty ? SAVE_STATUS.dirty : SAVE_STATUS.saved);
     } catch (error) {
       dirty = true;
@@ -62,13 +79,18 @@ export function createAutosave({ delay, retryDelay, save, isConflict, onStatus }
         onStatus(SAVE_STATUS.conflict);
       } else {
         onStatus(SAVE_STATUS.error);
-        schedule(retryDelay);
+        if (left === null || leftRetries < LEFT_RETRIES) {
+          leftRetries += left === null ? 0 : 1;
+          schedule(retryDelay);
+        } else {
+          stopped = true;
+        }
       }
     } finally {
       saving = false;
     }
     if (dirty && !stopped && !timer) {
-      schedule(delay);
+      schedule(left === null ? delay : 0);
     }
   }
 
@@ -78,10 +100,11 @@ export function createAutosave({ delay, retryDelay, save, isConflict, onStatus }
         return;
       }
       dirty = true;
+      left = null;
       onStatus(SAVE_STATUS.dirty);
       schedule(delay);
     },
-    /** Save now, e.g. when the page is left or hidden. */
+    /** Save now, e.g. when the page is hidden. */
     flush,
     /** After a conflict, once the caller has rebased on the latest version: save what's here. */
     resume() {
@@ -91,7 +114,12 @@ export function createAutosave({ delay, retryDelay, save, isConflict, onStatus }
     hasUnsaved: () => {
       return dirty || saving;
     },
-    dispose: clear,
+    /** The page is closing: save now, and edits a save in flight doesn't have go right after it. */
+    leave() {
+      left = dirty ? read() : null;
+      leftRetries = 0;
+      return flush();
+    },
   };
 }
 

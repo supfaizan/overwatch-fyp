@@ -62,9 +62,21 @@ export function isBroken(evidence: Evidence): boolean {
   return BROKEN.includes(evidence.state);
 }
 
-/** Drafted by AI and not settled yet: it can be dismissed as "not a decision" rather than rejected and kept. */
-export function isAwaitingReview(decision: Pick<Decision, 'origin' | 'status'>): boolean {
-  return decision.origin !== DECISION_ORIGIN.manual && decision.status === DECISION_STATUS.proposed;
+/**
+ * Drafted by AI, or an open question it found in a meeting, and not settled yet: it can be dismissed as
+ * "not a decision" rather than rejected and kept.
+ */
+export function isAwaitingReview(
+  { origin, status, evidence, history }: Pick<
+    Decision,
+    'origin' | 'status' | 'evidence' | 'history'
+  >,
+): boolean {
+  if (status === DECISION_STATUS.open) {
+    return origin === DECISION_ORIGIN.suggested && evidence[0]?.kind === EVIDENCE_KIND.meeting
+      && history.length === 1;
+  }
+  return origin !== DECISION_ORIGIN.manual && status === DECISION_STATUS.proposed;
 }
 
 export function hasBrokenEvidence(decision: Decision): boolean {
@@ -82,7 +94,7 @@ export function evidenceHref(evidence: Evidence): string | null {
   if (evidence.kind === EVIDENCE_KIND.document) {
     return `/documents/${evidence.ref_id}`;
   }
-  if (evidence.kind === EVIDENCE_KIND.chatThread) {
+  if (evidence.kind === EVIDENCE_KIND.chatThread || evidence.kind === EVIDENCE_KIND.meeting) {
     return null;
   }
   // the board's address params (features/board): which board, and which item is open

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { evidenceHref, isAwaitingReview, matchLabel } from './lib';
-import type { Evidence } from './types';
+import type { Evidence, HistoryEntry } from './types';
 
 const evidence = (overrides: Partial<Evidence> = {}): Evidence => {
   return {
@@ -33,6 +33,10 @@ describe('evidenceHref', () => {
   it('has no in-app page for a chat conversation', () => {
     expect(evidenceHref(evidence({ kind: 'chat_thread' }))).toBeNull();
   });
+
+  it('has no in-app page for a meeting', () => {
+    expect(evidenceHref(evidence({ kind: 'meeting' }))).toBeNull();
+  });
 });
 
 describe('matchLabel', () => {
@@ -44,12 +48,34 @@ describe('matchLabel', () => {
 });
 
 describe('isAwaitingReview', () => {
+  const entry: HistoryEntry = { status: 'open', by: 'u1', at: '2026-10-01T00:00:00Z', note: null };
+
   it('holds for a proposal the AI or a connected AI tool drafted, until someone settles it', () => {
+    const drafted = { evidence: [evidence()], history: [entry] };
     expect([
-      isAwaitingReview({ origin: 'suggested', status: 'proposed' }),
-      isAwaitingReview({ origin: 'agent', status: 'proposed' }),
-      isAwaitingReview({ origin: 'agent', status: 'accepted' }),
-      isAwaitingReview({ origin: 'manual', status: 'proposed' }),
+      isAwaitingReview({ ...drafted, origin: 'suggested', status: 'proposed' }),
+      isAwaitingReview({ ...drafted, origin: 'agent', status: 'proposed' }),
+      isAwaitingReview({ ...drafted, origin: 'agent', status: 'accepted' }),
+      isAwaitingReview({ ...drafted, origin: 'manual', status: 'proposed' }),
     ]).toEqual([true, true, false, false]);
+  });
+
+  it('holds for an open question the AI found in a meeting, until someone moves it', () => {
+    const question = {
+      origin: 'suggested',
+      status: 'open',
+      evidence: [evidence({ kind: 'meeting' })],
+      history: [entry],
+    } as const;
+    expect([
+      isAwaitingReview({ ...question, evidence: [...question.evidence], history: [entry] }),
+      isAwaitingReview({ ...question, evidence: [...question.evidence], history: [entry, entry] }),
+      // tracked from Slack by someone's click, so it's theirs
+      isAwaitingReview({
+        ...question,
+        evidence: [evidence({ kind: 'chat_thread' })],
+        history: [entry],
+      }),
+    ]).toEqual([true, false, false]);
   });
 });

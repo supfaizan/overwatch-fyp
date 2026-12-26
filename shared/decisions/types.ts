@@ -17,11 +17,13 @@ export const DECISION_ORIGIN = {
 } as const;
 export type DecisionOrigin = (typeof DECISION_ORIGIN)[keyof typeof DECISION_ORIGIN];
 
-/** What evidence quotes: a board item, a docs page, or a chat conversation (a Slack thread, opened in Slack). */
+/** What evidence quotes: a board item, a docs page, a chat conversation (a Slack thread, opened in Slack), or a
+ * meeting someone shared. */
 export const EVIDENCE_KIND = {
   workItem: 'work_item',
   document: 'document',
   chatThread: 'chat_thread',
+  meeting: 'meeting',
 } as const;
 export type EvidenceKind = (typeof EVIDENCE_KIND)[keyof typeof EVIDENCE_KIND];
 

@@ -455,6 +455,8 @@ function StatusActions({ decision }: { decision: Decision }) {
                 Recorded through an AI tool and not reviewed yet: check it before accepting.
               </span>
             )
+            : decision.status === DECISION_STATUS.open
+            ? <span>AI found this question left open in a meeting.</span>
             : (
               <span>
                 Drafted by AI{cited.length > 0 && ` from ${cited.join(', ')}`}. The pros, cons and

@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { groupByOwner, pickRepo, viewableRepos } from './lib';
-import type { AvailableRepo, ConnectedRepo } from './types';
+import {
+  elapsedText,
+  groupByOwner,
+  isLagging,
+  LAGGING_AFTER_MS,
+  pickRepo,
+  progressText,
+  slowText,
+  viewableRepos,
+} from './lib';
+import type { AvailableRepo, ConnectedRepo, IndexProgress } from './types';
 
 const repo = (name: string, overrides: Partial<ConnectedRepo> = {}): ConnectedRepo => {
   return {
@@ -93,5 +102,81 @@ describe('groupByOwner', () => {
       ['beta', ['beta/api']],
       ['zeta', ['zeta/Api-gateway', 'zeta/web']],
     ]);
+  });
+});
+
+describe('progressText', () => {
+  const progress = (overrides: Partial<IndexProgress> = {}): IndexProgress => {
+    return {
+      stage: 'saving',
+      done: 2400,
+      total: 3256,
+      slow: null,
+      elapsed_seconds: 0,
+      cancel_requested: false,
+      ...overrides,
+    };
+  };
+
+  it('counts what is done of a step that has a count', () => {
+    expect(progressText(progress())).toBe('Saving the diagram · 2,400 of 3,256');
+  });
+
+  it('names a step without a count on its own', () => {
+    expect(progressText(progress({ stage: 'downloading', total: null }))).toBe(
+      'Downloading the code',
+    );
+  });
+
+  it('says how many files are being read, not a count that jumps from none to all', () => {
+    expect(progressText(progress({ stage: 'reading', done: 0, total: 496 }))).toBe(
+      'Reading 496 files',
+    );
+  });
+
+  it('never counts past the total', () => {
+    expect(progressText(progress({ done: 4000 }))).toBe('Saving the diagram · 3,256 of 3,256');
+  });
+
+  it('names the blast-radius steps', () => {
+    expect(progressText(progress({ stage: 'history', total: null }))).toBe(
+      'Looking at past changes',
+    );
+    expect(progressText(progress({ stage: 'training', total: null }))).toBe(
+      'Learning from past changes',
+    );
+  });
+
+  it('says it is starting before the first report', () => {
+    expect(progressText(null)).toBe('Starting');
+    expect(progressText(progress({ stage: null }))).toBe('Starting');
+  });
+
+  it('reads a step a newer backend added as plain indexing', () => {
+    expect(progressText(progress({ stage: 'linting' as IndexProgress['stage'], total: null })))
+      .toBe('Indexing');
+  });
+});
+
+describe('elapsedText', () => {
+  it('rounds down to seconds, minutes, then hours and minutes', () => {
+    expect(elapsedText(42.9)).toBe('42 s');
+    expect(elapsedText(4 * 60 + 59)).toBe('4 min');
+    expect(elapsedText(65 * 60)).toBe('1 h 5 min');
+  });
+});
+
+describe('slowText', () => {
+  it('names the slow service and says it will still finish', () => {
+    expect(slowText('graph_database')).toBe(
+      'Taking longer than usual: the graph database is responding slowly. It will still finish.',
+    );
+  });
+});
+
+describe('isLagging', () => {
+  it('lags once no fresh status has come for a while', () => {
+    expect(isLagging(0, LAGGING_AFTER_MS)).toBe(false);
+    expect(isLagging(0, LAGGING_AFTER_MS + 1)).toBe(true);
   });
 });

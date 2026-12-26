@@ -31,3 +31,20 @@ describe('endWalk', () => {
     });
   });
 });
+
+describe('select', () => {
+  beforeEach(() => {
+    useViewStore.getState().reset();
+  });
+
+  it('counts every click, the selected node again too, but not a focus landing', () => {
+    const { select, focus, settleFocus } = useViewStore.getState();
+    const before = useViewStore.getState().picks;
+    select(STEP.nodeId);
+    select(STEP.nodeId);
+    focus(STEP.nodeId, STEP.ancestors);
+    settleFocus(STEP.nodeId);
+
+    expect(useViewStore.getState().picks).toBe(before + 2);
+  });
+});

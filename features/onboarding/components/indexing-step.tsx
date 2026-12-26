@@ -5,8 +5,9 @@ import Button from '@/shared/components/button';
 import GithubMark from '@/shared/components/github-mark';
 import Skeleton from '@/shared/components/skeleton';
 import StatusTag from '@/shared/components/status-tag';
-import { JOB_STATUS } from '@/shared/lib/job-status';
+import { isRunning, JOB_STATUS } from '@/shared/lib/job-status';
 import { useInstallations } from '@/shared/repos/hooks';
+import IndexProgress from '@/shared/repos/index-progress';
 import { ACCESS_STATUS } from '@/shared/repos/types';
 import { useRouter } from 'next/navigation';
 import { useOnboardingStatus, useReindexRepo } from '../hooks';
@@ -38,7 +39,13 @@ export default function IndexingStep() {
         : (
           <ul className="flex flex-col gap-3">
             {status.data?.github.repos.map((repo) => {
-              return <RepoProgress key={repo.repo_full_name} repo={repo} />;
+              return (
+                <RepoProgress
+                  key={repo.repo_full_name}
+                  repo={repo}
+                  updatedAt={status.dataUpdatedAt}
+                />
+              );
             })}
           </ul>
         )}
@@ -46,7 +53,7 @@ export default function IndexingStep() {
   );
 }
 
-function RepoProgress({ repo }: { repo: OnboardingRepo }) {
+function RepoProgress({ repo, updatedAt }: { repo: OnboardingRepo; updatedAt: number }) {
   const reindex = useReindexRepo();
   const files = repo.graph_stats?.files;
 
@@ -60,10 +67,19 @@ function RepoProgress({ repo }: { repo: OnboardingRepo }) {
         )}
         <StatusTag status={repo.parse_status} />
       </div>
+      {isRunning(repo.parse_status) && (
+        <IndexProgress
+          repoFullName={repo.repo_full_name}
+          progress={repo.progress}
+          firstIndex={!repo.graph_stats}
+          updatedAt={updatedAt}
+        />
+      )}
       {repo.access_status !== ACCESS_STATUS.active ? <AccessLost /> : (
         repo.parse_status === JOB_STATUS.failed && (
           <Banner
-            type="error"
+            // stopped on purpose is not an error
+            type={repo.index_cancelled ? 'info' : 'error'}
             action={
               <Button
                 size="sm"
@@ -72,11 +88,13 @@ function RepoProgress({ repo }: { repo: OnboardingRepo }) {
                   return reindex.mutate(repo.repo_full_name);
                 }}
               >
-                Retry
+                {repo.index_cancelled ? 'Index again' : 'Retry'}
               </Button>
             }
           >
-            Indexing failed{repo.parse_error ? `: ${repo.parse_error}` : '.'}
+            {repo.index_cancelled
+              ? 'Indexing was stopped before it finished.'
+              : `Indexing failed${repo.parse_error ? `: ${repo.parse_error}` : '.'}`}
           </Banner>
         )
       )}

@@ -20,20 +20,25 @@ import Banner from '@/shared/components/banner';
 import Button from '@/shared/components/button';
 import Spinner from '@/shared/components/spinner';
 import { isRunning, JOB_STATUS } from '@/shared/lib/job-status';
+import { useConnectedRepos } from '@/shared/repos/hooks';
+import IndexProgress from '@/shared/repos/index-progress';
 import { useTheme } from 'next-themes';
 import Link from 'next/link';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import SourceViewer from '../chat/components/source-viewer';
 import { usePrefetchSource } from '../chat/hooks';
-import { useGraphView } from '../hooks';
+import { useGraphView, useViewOptions } from '../hooks';
 import { edgeStyle, FOCUS_STROKE, TREE_STROKE } from '../lib/appearance';
+import { blastRadiusPath } from '../lib/blast-radius';
 import { DIAGRAM, type Diagram, startsOf, toCanvas } from '../lib/canvas';
 import { describeEdge, relationTo } from '../lib/edges';
 import { emphasis, RECEDED } from '../lib/emphasis';
 import { prefersReducedMotion } from '../lib/motion';
+import { readBack, readNext, type Source, type Trail } from '../lib/reading';
 import { walkEdges, walkMarks, walkPath, walkStandIns } from '../lib/walkthrough';
 import { useViewStore } from '../store';
 import type { Canvas, CanvasNode, EdgeType, GraphView, RelationEdge } from '../types';
+import BlastRadiusPanel, { BlastRadiusColumn } from './blast-radius-panel';
 import NodeCard from './node-card';
 import OverflowNode from './overflow-node';
 import { NO_MARKS, WalkMarksContext } from './walk-badge';
@@ -50,6 +55,10 @@ const edgeTypes = { strand: WebStrand, relation: WebRelation };
 
 // past 1, a small graph would be blown up to fill the canvas
 const FIT = { padding: 0.18, minZoom: 0.55, maxZoom: 1 };
+/** how far out the user can zoom */
+const MIN_ZOOM = 0.2;
+/** a focused node is shown with room around it, but not blown up past this */
+const FOCUS = { padding: 0.6, maxZoom: 1.2 };
 /** a walkthrough step within this share of the view's half-size from its middle is left where it is */
 const FOLLOW_MARGIN = 0.35;
 /** the least zoom a walkthrough step is shown at, so its name and number can be read */
@@ -64,9 +73,7 @@ const AT_REST_OPACITY = { [DIAGRAM.tree]: 0.22, [DIAGRAM.graph]: 0.12 };
 /** how long the pointer rests on a file before it's fetched, so sweeping across the diagram fetches nothing */
 const PREFETCH_DWELL_MS = 150;
 
-type Source = { path: string; lines?: { start: number; end: number } };
-
-/** What clicking a node opens to read: a file whole, or a symbol's file at its lines. */
+/** What a node opens to read: a file whole, or a symbol's file at its lines. */
 function sourceOf(node: CanvasNode): Source | null {
   if (node.type !== 'graphNode' || !node.data.path) {
     return null;
@@ -100,8 +107,25 @@ export default function DiagramCanvas({ repo, diagram }: { repo: string; diagram
   const prefetchSource = usePrefetchSource();
   const dwell = useRef(0);
   // kept while it closes, so the dialog can animate out
-  const [reading, setReading] = useState<Source & { open: boolean } | null>(null);
+  const [reading, setReading] = useState<Trail & { open: boolean } | null>(null);
   const commit = view?.graph_version ?? null;
+  const { data: options } = useViewOptions();
+  const blastRadiusOn = options?.blast_radius_enabled === true;
+  // the last click left to the panel: if the server answers that it's off after all, it opens the code
+  const [asked, setAsked] = useState<{ id: string; source: Source } | null>(null);
+
+  // a new sitting: what was read before it is gone
+  const openCode = (source: Source) => {
+    if (commit) {
+      setReading({ shown: source, before: [], open: true });
+    }
+  };
+  if (asked && !blastRadiusOn) {
+    setAsked(null);
+    if (asked.id === selected) {
+      openCode(asked.source);
+    }
+  }
 
   const { getNodes } = useReactFlow<CanvasNode, Edge>();
   const drawnAs = useRef(diagram);
@@ -297,19 +321,16 @@ export default function DiagramCanvas({ repo, diagram }: { repo: string; diagram
         </Notice>
       );
     }
-    const indexing = isRunning(status);
-    return (
-      <Notice>
-        {indexing && <Spinner className="size-5 text-muted" />}
-        {indexing
-          ? 'Indexing the repository. The diagram appears when the first pass finishes.'
-          : 'Nothing to draw at this level.'}
-      </Notice>
-    );
+    if (isRunning(status)) {
+      return <IndexingNotice repo={repo} />;
+    }
+    return <Notice>Nothing to draw at this level.</Notice>;
   }
 
+  const previous = reading?.before.at(-1);
   return (
-    <div className="relative h-full">
+    // a new view on its way (a folder opening, a file shown that's inside one); the old one stays up
+    <div aria-busy={isPlaceholderData || undefined} className="relative h-full">
       <WalkMarksContext value={walked?.marks ?? NO_MARKS}>
         <ReactFlow<CanvasNode, Edge>
           nodes={nodes}
@@ -324,14 +345,28 @@ export default function DiagramCanvas({ repo, diagram }: { repo: string; diagram
             }
             select(node.id);
             const source = sourceOf(node);
-            if (source && commit) {
-              setReading({ ...source, open: true });
+            if (!source) {
+              return;
+            }
+            // the panel offers the code; without it (switched off, or a walkthrough has its place) a
+            // click opens the code, as it always did
+            if (blastRadiusOn && !walk) {
+              setAsked({ id: node.id, source });
+            } else {
+              openCode(source);
             }
           }}
-          // a click already opens what can be read; its caret still opens it on the diagram
+          // what can be read opens straight to its code, also with the panel hidden; a folder opens here
           onNodeDoubleClick={(_, node) => {
-            return node.type === 'graphNode' && !sourceOf(node) && node.data.expandable
-              && !node.data.expanded && open(node.id);
+            if (node.type !== 'graphNode') {
+              return;
+            }
+            const source = sourceOf(node);
+            if (source) {
+              openCode(source);
+            } else if (node.data.expandable && !node.data.expanded) {
+              open(node.id);
+            }
           }}
           onNodeMouseEnter={(_, node) => {
             hover(node.id);
@@ -360,7 +395,7 @@ export default function DiagramCanvas({ repo, diagram }: { repo: string; diagram
           fitView
           fitViewOptions={FIT}
           onlyRenderVisibleElements={dense}
-          minZoom={0.2}
+          minZoom={MIN_ZOOM}
           maxZoom={1.6}
           colorMode={resolvedTheme === 'dark' ? 'dark' : 'light'}
           proOptions={{ hideAttribution: true }}
@@ -384,20 +419,89 @@ export default function DiagramCanvas({ repo, diagram }: { repo: string; diagram
         </ReactFlow>
       </WalkMarksContext>
       <EdgeLegend view={data.view} edges={data.edges} focused={focusId !== null} />
-      {walk && <WalkPlayer repo={repo} />}
+      {isPlaceholderData && (
+        // unseen for a moment, so a quick answer doesn't flash it; the canvas says it's busy to readers
+        <div
+          aria-hidden
+          className="pointer-events-none absolute top-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-border bg-surface/95 px-2.5 py-1 text-xs text-muted shadow-sm animate-in fade-in-0 delay-150 fill-mode-backwards"
+        >
+          <Spinner className="size-3.5 motion-reduce:animate-none" /> Drawing…
+        </div>
+      )}
+      {/* a walkthrough moves the selection every few seconds; its steps are what's being looked at */}
+      {walk ? <WalkPlayer repo={repo} /> : (
+        <BlastRadiusPanel
+          repo={repo}
+          path={blastRadiusPath(data.view.nodes.find((node) => {
+            return node.id === selected;
+          }))}
+          // the viewer has its own list; the selection stays put, so this returns as it was on close
+          hidden={reading?.open === true}
+          onShowCode={commit
+            ? (path) => {
+              const node = nodes.find((node) => {
+                return node.id === selected;
+              });
+              const source = node ? sourceOf(node) : null;
+              // a selected symbol opens at its lines, as a click on it used to
+              openCode(source?.path === path ? source : { path });
+            }
+            : undefined}
+        />
+      )}
       {reading && commit && (
         <SourceViewer
           repo={repo}
-          path={reading.path}
+          path={reading.shown.path}
           commitSha={commit}
-          lines={reading.lines}
+          lines={reading.shown.lines}
           open={reading.open}
           onOpenChange={(isOpen) => {
             setReading({ ...reading, open: isOpen });
           }}
+          aside={
+            <BlastRadiusColumn
+              repo={repo}
+              path={reading.shown.path}
+              onRead={(path) => {
+                setReading({ ...readNext(reading, path), open: true });
+              }}
+            />
+          }
+          back={previous && {
+            path: previous.path,
+            onBack: () => {
+              setReading({ ...readBack(reading), open: true });
+            },
+          }}
         />
       )}
     </div>
+  );
+}
+
+/** The first index is still running: how far it's got, from the polled repo list. */
+function IndexingNotice({ repo }: { repo: string }) {
+  const repos = useConnectedRepos();
+  const connected = repos.data?.find((candidate) => {
+    return candidate.repo_full_name === repo;
+  });
+  return (
+    <Notice>
+      <p>Indexing the repository. The diagram appears when the first pass finishes.</p>
+      {connected
+        ? (
+          <div className="w-full max-w-md text-left text-foreground">
+            <IndexProgress
+              repoFullName={repo}
+              progress={connected.progress}
+              firstIndex={connected.indexed_at === null}
+              updatedAt={repos.dataUpdatedAt}
+            />
+          </div>
+        )
+        : <Spinner className="size-5 text-muted" />}
+    </Notice>
   );
 }
 
@@ -465,7 +569,7 @@ function FocusOnRequest(
   const request = useViewStore((state) => {
     return state.focusRequest;
   });
-  const { fitView, getNode, getViewport, setCenter } = useReactFlow();
+  const { getNode, getViewport, setCenter, setViewport } = useReactFlow();
   const measured = useNodesInitialized();
   const width = useStore((state) => {
     return state.width;
@@ -493,12 +597,8 @@ function FocusOnRequest(
     if (!target) {
       return;
     }
-    if (!request.follow) {
-      void fitView({ nodes: [{ id: target }], padding: 0.6, maxZoom: 1.2, duration: 300 });
-      return;
-    }
-    // a walkthrough step: pan only when it's off the middle of the view, or too small to read, so
-    // stepping through doesn't swing the view about. Where it's headed, not where a glide has it now
+    // where it's headed, not where a glide has it now: a folder that just opened has its contents
+    // still gliding out of it, so React Flow's own position for them is near the folder
     const position = nodes.find((node) => {
       return node.id === target;
     })?.position;
@@ -506,10 +606,17 @@ function FocusOnRequest(
     if (!position) {
       return;
     }
-    const centre = {
-      x: position.x + (size?.width ?? 0) / 2,
-      y: position.y + (size?.height ?? 0) / 2,
-    };
+    const box = { ...position, width: size?.width ?? 0, height: size?.height ?? 0 };
+    if (!request.follow) {
+      void setViewport(
+        getViewportForBounds(box, width, height, MIN_ZOOM, FOCUS.maxZoom, FOCUS.padding),
+        { duration: 300 },
+      );
+      return;
+    }
+    // a walkthrough step: pan only when it's off the middle of the view, or too small to read, so
+    // stepping through doesn't swing the view about
+    const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     const { x, y, zoom } = getViewport();
     const onScreen = { x: centre.x * zoom + x, y: centre.y * zoom + y };
     const inView = Math.abs(onScreen.x - width / 2) < width * FOLLOW_MARGIN
@@ -529,10 +636,10 @@ function FocusOnRequest(
     signature,
     width,
     height,
-    fitView,
     getNode,
     getViewport,
     setCenter,
+    setViewport,
   ]);
 
   return null;

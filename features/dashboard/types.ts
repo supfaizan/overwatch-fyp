@@ -92,9 +92,41 @@ export type ViewOptions = {
   page_size: number;
   max_nodes: number;
   max_expanded: number;
+  /** whether the backend answers blast radius requests; absent from one that predates it */
+  blast_radius_enabled?: boolean;
 };
 
 export type ViewQuery = { expand: string[]; reveal: string[] };
+
+/** A file likely to need changing with the one asked about, and why. */
+export type BlastRadiusFile = {
+  path: string;
+  /** 0..1: the share of the asked file's commits that changed this one too */
+  together_share: number;
+  co_changes: number;
+  co_changed_last: string | null;
+  /** 1 tied in code directly, 2 through one other file, null not tied */
+  code_steps: 1 | 2 | null;
+  code_ties: number;
+  /** 0..1 code likeness */
+  similarity: number | null;
+  /** plain-English reasons, ready to show */
+  reasons: string[];
+  /** the diagram has it (code the indexer read), so it can be shown there; not a config file or lockfile */
+  on_diagram: boolean;
+};
+
+export type BlastRadius = {
+  repo_full_name: string;
+  path: string;
+  /** which ranking ordered `files` */
+  ranked_by: 'rules' | 'model';
+  /** the commits the history counts rest on; 0 while the first count runs */
+  history_commits: number;
+  /** the commits that changed `path` */
+  file_commits: number;
+  files: BlastRadiusFile[];
+};
 
 /** `tint` is its top-level folder's colour (lib/appearance moduleTints). */
 export type GraphFlowNode = Node<ViewNode & { tint: string }, 'graphNode'>;

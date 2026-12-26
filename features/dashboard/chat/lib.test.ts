@@ -158,6 +158,14 @@ describe('keptMentions', () => {
     expect(keptMentions('is @login used? @login', [login, auth, login])).toEqual([login]);
     expect(keptMentions('@login_v2', [login])).toEqual([]);
   });
+
+  it('keeps one that ends a sentence, not one that became part of a longer name', () => {
+    const login = { nodeId: 'r:login', name: 'login' };
+
+    expect(keptMentions('Explain @login. Who calls it?', [login])).toEqual([login]);
+    expect(keptMentions('Explain @login.', [login])).toEqual([login]);
+    expect(keptMentions('Explain @login.ts', [login])).toEqual([]);
+  });
 });
 
 describe('safeImageSrc', () => {

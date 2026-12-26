@@ -10,6 +10,7 @@ import type {
   Proposal,
   ProposalFields,
   SourceFile,
+  TicketMoves,
 } from './types';
 
 /**
@@ -60,6 +61,20 @@ export const applyProposal = (id: string, fields: ProposalFields) => {
 
 export const cancelProposal = (id: string) => {
   return api.post<Proposal>(`/chat/proposals/${encodeURIComponent(id)}/cancel`);
+};
+
+export const applyMoves = (id: string, itemIds: string[]) => {
+  return api.post<TicketMoves>(`/chat/moves/${encodeURIComponent(id)}/apply`, {
+    item_ids: itemIds,
+  });
+};
+
+export const undoMoves = (id: string) => {
+  return api.post<TicketMoves>(`/chat/moves/${encodeURIComponent(id)}/undo`);
+};
+
+export const cancelMoves = (id: string) => {
+  return api.post<TicketMoves>(`/chat/moves/${encodeURIComponent(id)}/cancel`);
 };
 
 export const deleteConversation = (id: string) => {

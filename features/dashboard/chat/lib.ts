@@ -1,5 +1,13 @@
 import { API_URL } from '@/shared/api/envelope';
-import type { AskResult, ChatMessage, CodeCitation, Mention, NodeRef } from './types';
+import type {
+  AskResult,
+  ChatMessage,
+  CodeCitation,
+  Mention,
+  NodeRef,
+  TicketMove,
+  TicketMoves,
+} from './types';
 
 export type Segment = { type: 'text'; text: string } | { type: 'node'; node: NodeRef };
 
@@ -325,4 +333,48 @@ export function answerBlocks(markdown: string): AnswerBlock[] {
   }
   flush();
   return blocks;
+}
+
+/** Whether an answer already changed tickets, so the board is out of date. */
+export function changedTickets({ proposals, moves }: Pick<ChatMessage, 'proposals' | 'moves'>) {
+  return moves?.status === 'applied' || proposals.some((proposal) => {
+    return proposal.kind === 'work_item' && proposal.status === 'applied';
+  });
+}
+
+/** The tickets that can be tried again: refused ones, and ones an interrupted run never reached. */
+export function retryableMoves({ status, items }: Pick<TicketMoves, 'status' | 'items'>) {
+  return status === 'applied'
+    ? items.filter((item) => {
+      return item.state === 'failed' || item.state === 'pending';
+    })
+    : [];
+}
+
+/** What the card says happened, or would: "Moved 4 of 5 tickets". */
+export function movesTitle({ status, items }: Pick<TicketMoves, 'status' | 'items'>): string {
+  const tickets = (count: number) => {
+    return `${count} ${count === 1 ? 'ticket' : 'tickets'}`;
+  };
+  if (status === 'pending') {
+    return `Move ${tickets(items.length)}?`;
+  }
+  if (status === 'applying') {
+    return `Moving ${tickets(items.length)}`;
+  }
+  const count = (state: TicketMove['state']) => {
+    return items.filter((item) => {
+      return item.state === state;
+    }).length;
+  };
+  const moved = count('moved');
+  const undone = count('undone');
+  if (moved === 0 && undone > 0) {
+    return `Moved ${tickets(undone)} back`;
+  }
+  const tried = items.length - count('left_out');
+  if (moved === 0) {
+    return tried === 1 ? "The ticket didn't move" : 'No tickets moved';
+  }
+  return moved === tried ? `Moved ${tickets(moved)}` : `Moved ${moved} of ${tickets(tried)}`;
 }

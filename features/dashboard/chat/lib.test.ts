@@ -3,17 +3,20 @@ import { describe, expect, it } from 'vitest';
 import {
   answerBlocks,
   answerMarkdown,
+  changedTickets,
   draftMarkdown,
   githubFileUrl,
   githubLineUrl,
   keptMentions,
   lineRange,
   mentionQuery,
+  movesTitle,
   parseServerSent,
   questionSegments,
+  retryableMoves,
   safeImageSrc,
 } from './lib';
-import type { ChatMessage, CodeCitation, NodeRef, RecordRef } from './types';
+import type { ChatMessage, CodeCitation, NodeRef, RecordRef, TicketMoves } from './types';
 
 const node = (name: string, ref: string | null = null): NodeRef => {
   return {
@@ -346,5 +349,59 @@ describe('answerBlocks', () => {
     const text = '```\n`⟦c1⟧`\n```';
 
     expect(answerBlocks(text)).toEqual([{ type: 'markdown', text }]);
+  });
+});
+
+describe('ticket moves', () => {
+  const moves = (
+    status: TicketMoves['status'],
+    ...states: TicketMoves['items'][number]['state'][]
+  ): TicketMoves => {
+    return {
+      id: 'm',
+      status,
+      expires_at: '',
+      items: states.map((state, index) => {
+        return {
+          item_id: `i${index}`,
+          key: `DEV-${index}`,
+          title: '',
+          href: '',
+          from: 'To do',
+          to: 'Done',
+          state,
+          error: null,
+        };
+      }),
+    };
+  };
+
+  it.each([
+    [moves('pending', 'pending', 'pending'), 'Move 2 tickets?'],
+    [moves('applying', 'moved', 'pending'), 'Moving 2 tickets'],
+    [moves('applied', 'moved'), 'Moved 1 ticket'],
+    [moves('applied', 'moved', 'failed', 'left_out'), 'Moved 1 of 2 tickets'],
+    [moves('applied', 'failed'), "The ticket didn't move"],
+    [moves('applied', 'failed', 'failed'), 'No tickets moved'],
+    [moves('applied', 'undone', 'undone'), 'Moved 2 tickets back'],
+  ])('says how the moves went', (given, title) => {
+    expect(movesTitle(given)).toBe(title);
+  });
+
+  it('retries what failed or was never reached, once the run is over', () => {
+    const ids = (given: TicketMoves) => {
+      return retryableMoves(given).map((item) => {
+        return item.item_id;
+      });
+    };
+    expect(ids(moves('applied', 'moved', 'failed', 'left_out', 'pending'))).toEqual(['i1', 'i3']);
+    expect(ids(moves('pending', 'pending'))).toEqual([]);
+  });
+
+  it('knows when an answer changed the board', () => {
+    expect(changedTickets({ proposals: [], moves: moves('applied', 'moved') })).toBe(true);
+    expect(changedTickets({ proposals: [], moves: moves('pending', 'pending') })).toBe(false);
+    // a backend from before moves
+    expect(changedTickets({ proposals: [] })).toBe(false);
   });
 });

@@ -46,7 +46,15 @@ type WorkItemCardProps = {
 export default function WorkItemCard(
   { item, columns, color, onOpen, onMoveTo, linkOf }: WorkItemCardProps,
 ) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({
     id: item.id,
     disabled: !item.editable,
   });
@@ -74,6 +82,7 @@ export default function WorkItemCard(
         linkOf={linkOf}
         attributes={attributes}
         listeners={listeners}
+        activatorRef={setActivatorNodeRef}
       />
     </li>
   );
@@ -82,6 +91,8 @@ export default function WorkItemCard(
 type CardBodyProps = WorkItemCardProps & {
   attributes?: DraggableAttributes;
   listeners?: DraggableSyntheticListeners;
+  /** Marks the card as what a keyboard drag starts from, so keys on the buttons inside it still press them. */
+  activatorRef?: (element: HTMLElement | null) => void;
 };
 
 function copy(text: string, what: string) {
@@ -101,8 +112,17 @@ function copy(text: string, what: string) {
  */
 export const CardBody = memo(
   function CardBody(
-    { item, columns, color = COLUMN_COLOR.gray, onOpen, onMoveTo, linkOf, attributes, listeners }:
-      CardBodyProps,
+    {
+      item,
+      columns,
+      color = COLUMN_COLOR.gray,
+      onOpen,
+      onMoveTo,
+      linkOf,
+      attributes,
+      listeners,
+      activatorRef,
+    }: CardBodyProps,
   ) {
     const type = typeOf(useWorkItemTypes().data, item.type_id);
     const [menuOpen, setMenuOpen] = useState(false);
@@ -160,6 +180,7 @@ export const CardBody = memo(
       <ContextMenu onOpenChange={setMenuOpen}>
         <ContextMenuTrigger asChild>
           <article
+            ref={activatorRef}
             {...attributes}
             {...listeners}
             onClick={() => {

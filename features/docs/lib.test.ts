@@ -7,6 +7,7 @@ import {
   IMAGE_SIZE,
   IMAGE_WIDTH,
   imageAlt,
+  LEFT_RETRIES,
   markdownAlt,
   readingMinutes,
   SAVE_STATUS,
@@ -170,6 +171,34 @@ describe('createAutosave', () => {
     await vi.advanceTimersByTimeAsync(10_000);
 
     expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries a failed save made on leaving with the edits as they were left', async () => {
+    const save = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(undefined);
+    let page: string | null = 'edits';
+    const { autosave, statuses } = setup(save, () => {
+      return page;
+    });
+
+    autosave.change();
+    void autosave.leave();
+    page = null;
+    await vi.advanceTimersByTimeAsync(20_000);
+
+    expect(save.mock.calls).toEqual([['edits'], ['edits']]);
+    expect(statuses.at(-1)).toBe(SAVE_STATUS.saved);
+  });
+
+  it('gives up on a page that was left once its save keeps failing', async () => {
+    const save = vi.fn().mockRejectedValue(new Error('gone'));
+    const { autosave, statuses } = setup(save);
+
+    autosave.change();
+    void autosave.leave();
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+
+    expect(save).toHaveBeenCalledTimes(1 + LEFT_RETRIES);
+    expect(statuses.at(-1)).toBe(SAVE_STATUS.error);
   });
 });
 

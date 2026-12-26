@@ -13,6 +13,9 @@ export const SAVE_STATUS = {
 } as const;
 export type SaveStatus = (typeof SAVE_STATUS)[keyof typeof SAVE_STATUS];
 
+/** How often a failing save is retried once its page was left: nobody is there to see it, or to fix it. */
+export const LEFT_RETRIES = 12;
+
 type AutosaveOptions<T> = {
   /** How long typing must pause before a save. */
   delay: number;
@@ -38,6 +41,7 @@ export function createAutosave<T>(
   let stopped = false;
   // the content as the page was left: it can't be read any more once a save in flight finishes
   let left: T | null = null;
+  let leftRetries = 0;
 
   const clear = () => {
     clearTimeout(timer);
@@ -54,14 +58,18 @@ export function createAutosave<T>(
     if (stopped || saving || !dirty) {
       return;
     }
-    const content = left ?? read();
-    left = null;
+    // kept until it's saved, so a failed save is retried with it
+    const leaving = left;
+    const content = leaving ?? read();
     saving = true;
     dirty = false;
     onStatus(SAVE_STATUS.saving);
     try {
       if (content !== null) {
         await save(content);
+      }
+      if (left === leaving) {
+        left = null;
       }
       onStatus(dirty ? SAVE_STATUS.dirty : SAVE_STATUS.saved);
     } catch (error) {
@@ -71,7 +79,12 @@ export function createAutosave<T>(
         onStatus(SAVE_STATUS.conflict);
       } else {
         onStatus(SAVE_STATUS.error);
-        schedule(retryDelay);
+        if (left === null || leftRetries < LEFT_RETRIES) {
+          leftRetries += left === null ? 0 : 1;
+          schedule(retryDelay);
+        } else {
+          stopped = true;
+        }
       }
     } finally {
       saving = false;
@@ -104,6 +117,7 @@ export function createAutosave<T>(
     /** The page is closing: save now, and edits a save in flight doesn't have go right after it. */
     leave() {
       left = dirty ? read() : null;
+      leftRetries = 0;
       return flush();
     },
   };

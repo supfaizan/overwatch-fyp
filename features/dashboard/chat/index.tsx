@@ -91,21 +91,29 @@ export default function ChatPanel(
     }
   }, [lost, key]);
 
+  // counts moves to another conversation, so a question left behind isn't put in that one's box
+  const switches = useRef(0);
+
   // another conversation's walkthrough, and the step it left selected, have nothing to do with this one
   const openConversation = (id: string | null) => {
+    if (id !== null) {
+      switches.current += 1;
+    }
     const { walk, endWalk, select } = useViewStore.getState();
     if (walk) {
       endWalk();
       select(null);
     }
+    // an answer still being written belongs to the conversation being left
+    ask.reset();
     setConversationId(id);
   };
   const startNew = () => {
     openConversation(null);
-    ask.reset();
   };
 
   const send = async (question: string, mentionedNodeIds: string[]) => {
+    const askedAt = switches.current;
     try {
       const result = await ask.ask({
         repo_full_name: repo ?? undefined,
@@ -125,6 +133,9 @@ export default function ChatPanel(
         }),
       );
     } catch (error) {
+      if (switches.current !== askedAt) {
+        return;
+      }
       // expired or deleted elsewhere: the next question starts a new one
       if (error instanceof ApiError && error.errorCode === CONVERSATION_NOT_FOUND) {
         setConversationId(null);
@@ -174,7 +185,8 @@ export default function ChatPanel(
                     <DropdownMenuItem
                       key={item.id}
                       onSelect={() => {
-                        return openConversation(item.id);
+                        // the open one stays as it is, with any answer being written
+                        return item.id !== conversationId && openConversation(item.id);
                       }}
                     >
                       <span className="truncate">{item.title}</span>

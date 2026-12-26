@@ -94,7 +94,10 @@ export default function SignUp({ from }: { from?: string }) {
       <GithubSignIn from={from} label="Sign up with GitHub" />
       <p className="text-center text-sm text-muted">
         Already have an account?{' '}
-        <Link href="/sign-in" className="font-medium text-primary hover:underline">
+        <Link
+          href={from ? `/sign-in?from=${encodeURIComponent(safeDestination(from))}` : '/sign-in'}
+          className="font-medium text-primary hover:underline"
+        >
           Sign in
         </Link>
       </p>

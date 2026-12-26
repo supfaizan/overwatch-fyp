@@ -19,9 +19,9 @@ export default function GithubSetup() {
       return;
     }
     router.replace(
-      currentStep(status.data, isJiraSkipped()) === 'ready'
-        ? '/settings/repositories'
-        : '/onboarding',
+      currentStep(status.data, isJiraSkipped())
+        ? '/onboarding'
+        : '/settings/repositories',
     );
   }, [status.data, router]);
 

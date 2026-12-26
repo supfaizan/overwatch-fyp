@@ -48,23 +48,25 @@ describe('currentStep', () => {
 
   it('asks for Jira next, unless it was skipped', () => {
     expect(currentStep(status({ repos: [repo('pending')] }), false)).toBe('jira');
-    expect(currentStep(status({ repos: [repo('pending')] }), true)).toBe('indexing');
+    expect(currentStep(status({ repos: [repo('pending')] }), true)).toBeNull();
   });
 
   it('skips Jira for members, who cannot connect it', () => {
-    expect(currentStep(status({ repos: [repo('pending')], role: 'member' }), false)).toBe(
-      'indexing',
-    );
+    expect(currentStep(status({ repos: [repo('pending')], role: 'member' }), false)).toBeNull();
     expect(currentStep(status({ repos: [repo('pending')], role: 'admin' }), false)).toBe('jira');
   });
 
-  it('waits on indexing, then finishes', () => {
-    expect(currentStep(status({ repos: [repo('pending')], project: true }), false)).toBe(
-      'indexing',
-    );
-    expect(currentStep(status({ repos: [repo('done')], project: true, ready: true }), false)).toBe(
-      'ready',
-    );
+  it('is done without waiting for the index', () => {
+    expect(currentStep(status({ repos: [repo('pending')], project: true }), false)).toBeNull();
+    expect(currentStep(status({ repos: [repo('done')], project: true, ready: true }), false))
+      .toBeNull();
+  });
+
+  it('stays on indexing while no repo can be reached, since the dashboard has none to open', () => {
+    const lost = repo('done', 'revoked');
+    expect(currentStep(status({ repos: [lost], project: true }), false)).toBe('indexing');
+    expect(currentStep(status({ repos: [lost, repo('pending')], project: true }), false))
+      .toBeNull();
   });
 });
 

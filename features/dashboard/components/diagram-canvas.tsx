@@ -30,7 +30,7 @@ import { usePrefetchSource } from '../chat/hooks';
 import { useGraphView, useViewOptions } from '../hooks';
 import { edgeStyle, FOCUS_STROKE, TREE_STROKE } from '../lib/appearance';
 import { blastRadiusPath } from '../lib/blast-radius';
-import { DIAGRAM, type Diagram, startsOf, toCanvas } from '../lib/canvas';
+import { DIAGRAM, type Diagram, isDrawable, startsOf, toCanvas } from '../lib/canvas';
 import { describeEdge, relationTo } from '../lib/edges';
 import { emphasis, RECEDED } from '../lib/emphasis';
 import { prefersReducedMotion } from '../lib/motion';
@@ -137,7 +137,7 @@ export default function DiagramCanvas({ repo, diagram }: { repo: string; diagram
   // the web's last positions, so opening a folder grows it rather than reshuffling it
   const placed = useRef<Record<string, { x: number; y: number }>>({});
   const data = useMemo(() => {
-    if (!view) {
+    if (!view || !isDrawable(view)) {
       return undefined;
     }
     const canvas = toCanvas(view, diagram, placed.current);
@@ -303,23 +303,10 @@ export default function DiagramCanvas({ repo, diagram }: { repo: string; diagram
       </Notice>
     );
   }
-  if (!data || view.nodes.length === 0) {
+  if (!data) {
     const status = view.parse_status;
     if (status === JOB_STATUS.failed) {
-      return (
-        <Notice>
-          <Banner
-            type="error"
-            action={
-              <Button size="sm" asChild>
-                <Link href="/settings/repositories">Repositories</Link>
-              </Button>
-            }
-          >
-            Indexing this repository failed. Retry it from Settings.
-          </Banner>
-        </Notice>
-      );
+      return <NotIndexedNotice repo={repo} />;
     }
     if (isRunning(status)) {
       return <IndexingNotice repo={repo} />;
@@ -483,6 +470,11 @@ export default function DiagramCanvas({ repo, diagram }: { repo: string; diagram
 /** The first index is still running: how far it's got, from the polled repo list. */
 function IndexingNotice({ repo }: { repo: string }) {
   const repos = useConnectedRepos();
+  const { refetch } = repos;
+  // a push or a teammate may have started it: the list only polls once it knows an index is running
+  useEffect(() => {
+    void refetch();
+  }, [refetch]);
   const connected = repos.data?.find((candidate) => {
     return candidate.repo_full_name === repo;
   });
@@ -501,6 +493,31 @@ function IndexingNotice({ repo }: { repo: string }) {
           </div>
         )
         : <Spinner className="size-5 text-muted" />}
+    </Notice>
+  );
+}
+
+/** The first index failed, or was stopped, so there's no diagram. */
+function NotIndexedNotice({ repo }: { repo: string }) {
+  const repos = useConnectedRepos();
+  const stopped = repos.data?.find((candidate) => {
+    return candidate.repo_full_name === repo;
+  })?.index_cancelled;
+  return (
+    <Notice>
+      <Banner
+        // stopped on purpose is not an error
+        type={stopped ? 'info' : 'error'}
+        action={
+          <Button size="sm" asChild>
+            <Link href="/settings/repositories">Repositories</Link>
+          </Button>
+        }
+      >
+        {stopped
+          ? 'Indexing was stopped before it finished. Index it again from Settings.'
+          : 'Indexing this repository failed. Retry it from Settings.'}
+      </Banner>
     </Notice>
   );
 }

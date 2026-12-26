@@ -28,7 +28,8 @@ const DIAGRAM_OPTIONS = [
 ];
 
 /**
- * The architecture dashboard for `?repo=owner/name`, else the last repo used, else the first with a graph.
+ * The architecture dashboard for `?repo=owner/name`, else the last repo used, else the first with a graph,
+ * else one still on its first index.
  * `?chat=open` opens the chat beside it (⌘K links here), or on its own while no repo is connected;
  * `?diagram=tree` draws the folder tree, not the web.
  */
@@ -83,7 +84,7 @@ export default function Dashboard() {
     if (!repos.data) {
       return;
     }
-    // nothing to show yet: onboarding knows which step comes next, unless it's the chat that was asked for
+    // no repo to show: onboarding knows which step comes next, unless it's the chat that was asked for
     if (!repoName) {
       if (!chatOpen) {
         router.replace('/onboarding');

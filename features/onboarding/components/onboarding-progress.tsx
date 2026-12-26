@@ -19,7 +19,7 @@ export default function OnboardingProgress() {
       return;
     }
     const reached = currentStep(status.data, isJiraSkipped());
-    if (stepIndex(segment) > stepIndex(reached)) {
+    if (reached && stepIndex(segment) > stepIndex(reached)) {
       router.replace(`/onboarding/${reached}`);
     }
   }, [segment, status.data, status.isFetching, router]);

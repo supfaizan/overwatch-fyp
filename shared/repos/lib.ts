@@ -25,7 +25,7 @@ export function viewableRepos(repos: ConnectedRepo[]): ConnectedRepo[] {
 
 /**
  * The repo to show: the one asked for (even if its first index is still running), else the last one used,
- * else the first with a graph. Null when there's nothing to show.
+ * else the first with a graph, else one still waiting for its first. Null when none can be reached.
  */
 export function pickRepo(
   repos: ConnectedRepo[],
@@ -37,7 +37,8 @@ export function pickRepo(
       return repo.repo_full_name === name && isReachable(repo);
     });
   };
-  return reachable(requested) ?? reachable(lastUsed) ?? viewableRepos(repos)[0] ?? null;
+  return reachable(requested) ?? reachable(lastUsed) ?? viewableRepos(repos)[0]
+    ?? repos.find(isReachable) ?? null;
 }
 
 /** Repos by owner, owners and names alphabetical regardless of case. */

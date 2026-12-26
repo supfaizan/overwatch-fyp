@@ -69,8 +69,14 @@ describe('pickRepo', () => {
     expect(pick(null, 'acme/gone')).toBe('acme/api');
   });
 
-  it('is null when nothing was asked for and nothing has a graph', () => {
-    expect(pickRepo([fresh], null, null)).toBeNull();
+  it('opens a repo still on its first index when none has a graph yet', () => {
+    expect(pickRepo([fresh], null, null)?.repo_full_name).toBe('acme/new');
+    expect(pickRepo([fresh, repo('acme/api')], null, null)?.repo_full_name).toBe('acme/api');
+  });
+
+  it('is null when no repo can be reached', () => {
+    expect(pickRepo([], null, null)).toBeNull();
+    expect(pickRepo([repo('acme/gone', { access_status: 'revoked' })], null, null)).toBeNull();
   });
 });
 

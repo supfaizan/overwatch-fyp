@@ -24,6 +24,7 @@ import type { ChatMessage as Message, NodeRef, RecordRef } from '../types';
 import Callout from './callout';
 import CodeCitation from './code-citation';
 import FollowUps from './follow-ups';
+import MovesCard from './moves-card';
 import ProposalCard from './proposal-card';
 
 type ChatMessageProps = { message: Message; repo: string };
@@ -67,6 +68,7 @@ export default function ChatMessage(
       {message.proposals.map((proposal) => {
         return <ProposalCard key={proposal.id} proposal={proposal} />;
       })}
+      {message.moves && <MovesCard moves={message.moves} />}
       {message.actions.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {message.actions.map((action) => {

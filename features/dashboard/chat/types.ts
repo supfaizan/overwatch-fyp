@@ -78,6 +78,29 @@ export type Proposal = {
   expires_at: string;
 };
 
+/** One ticket an answer moves, and how that went. */
+export type TicketMove = {
+  item_id: string;
+  key: string;
+  title: string;
+  href: string;
+  /** the column or status it was in */
+  from: string;
+  /** the one it goes to; once moved, the one the tracker put it in */
+  to: string;
+  state: 'pending' | 'moved' | 'failed' | 'left_out' | 'undone';
+  /** why it didn't move, or didn't move back */
+  error: string | null;
+};
+
+/** The tickets an answer moves: at once when the asker ordered it, otherwise once they approve. */
+export type TicketMoves = {
+  id: string;
+  items: TicketMove[];
+  status: Proposal['status'];
+  expires_at: string;
+};
+
 /** A button under an answer, from what its lookups found: connect a tracker, create a ticket. */
 export type ChatAction = {
   kind: 'connect_tracker' | 'create_ticket';
@@ -103,6 +126,8 @@ export type ChatMessage = {
   actions: ChatAction[];
   /** what the answer drafted for the asker to approve; empty almost always */
   proposals: Proposal[];
+  /** the tickets the answer moves; missing from a backend that can't move them yet */
+  moves?: TicketMoves | null;
   /** false when the answer was refused or the graph couldn't answer it */
   grounded: boolean;
   created_at: string;

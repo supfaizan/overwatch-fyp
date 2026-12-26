@@ -1,8 +1,10 @@
 'use client';
 
 import { ApiError } from '@/shared/api/envelope';
+import { queryKeys } from '@/shared/api/query-keys';
 import {
   keepPreviousData,
+  type QueryClient,
   queryOptions,
   useMutation,
   useQuery,
@@ -11,10 +13,20 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import * as chatApi from './api';
-import type { AskBody, AskResult, Conversation, Proposal, ProposalFields } from './types';
+import { changedTickets } from './lib';
+import type {
+  AskBody,
+  AskResult,
+  Conversation,
+  Proposal,
+  ProposalFields,
+  TicketMoves,
+} from './types';
 
 /** Characters typed after `@` before the graph is searched (the backend's minimum). */
 export const MIN_MENTION_TERM = 2;
+/** How often a conversation is read again while its tickets are moving. */
+const MOVING_POLL_MS = 3_000;
 
 const keys = {
   conversations: (repo: string | null) => {
@@ -48,6 +60,14 @@ export const useConversation = (id: string | null) => {
       return chatApi.getConversation(id ?? '');
     },
     enabled: Boolean(id),
+    // tickets still being moved, as after a reload midway, are followed until they're done
+    refetchInterval: ({ state }) => {
+      return state.data?.messages.some((message) => {
+          return message.moves?.status === 'applying';
+        })
+        ? MOVING_POLL_MS
+        : false;
+    },
   });
 };
 
@@ -123,6 +143,9 @@ export function useAskStream() {
         void queryClient.invalidateQueries({
           queryKey: keys.conversations(body.repo_full_name ?? null),
         });
+        if (changedTickets(answer)) {
+          void queryClient.invalidateQueries({ queryKey: queryKeys.workItems });
+        }
         return result;
       } catch (caught) {
         if (!current.signal.aborted) {
@@ -211,12 +234,52 @@ export const usePrefetchSource = () => {
 };
 
 /** Create what an answer drafted, with the asker's edits; the conversation is read again to show the result. */
+/** After a chat change to tickets: the thread shows its outcome, and the board where they are now. */
+const refreshTickets = (queryClient: QueryClient) => {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: keys.anyConversation }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.workItems }),
+  ]);
+};
+
 export function useApplyProposal() {
   const queryClient = useQueryClient();
   return useMutation<Proposal, ApiError, { id: string; fields: ProposalFields }>({
     mutationFn: ({ id, fields }) => {
       return chatApi.applyProposal(id, fields);
     },
+    onSettled: () => {
+      return refreshTickets(queryClient);
+    },
+  });
+}
+
+export function useApplyMoves() {
+  const queryClient = useQueryClient();
+  return useMutation<TicketMoves, ApiError, { id: string; itemIds: string[] }>({
+    mutationFn: ({ id, itemIds }) => {
+      return chatApi.applyMoves(id, itemIds);
+    },
+    onSettled: () => {
+      return refreshTickets(queryClient);
+    },
+  });
+}
+
+export function useUndoMoves() {
+  const queryClient = useQueryClient();
+  return useMutation<TicketMoves, ApiError, string>({
+    mutationFn: chatApi.undoMoves,
+    onSettled: () => {
+      return refreshTickets(queryClient);
+    },
+  });
+}
+
+export function useCancelMoves() {
+  const queryClient = useQueryClient();
+  return useMutation<TicketMoves, ApiError, string>({
+    mutationFn: chatApi.cancelMoves,
     onSettled: () => {
       return queryClient.invalidateQueries({ queryKey: keys.anyConversation });
     },

@@ -6,6 +6,7 @@ import { Dialog, DialogClose, DialogContent } from '@/shared/components/dialog';
 import { Input, TextArea } from '@/shared/components/input';
 import { type FormEvent, useState } from 'react';
 import { useCreateSprint } from '../hooks';
+import { sprintInstant } from '../lib';
 
 type SprintDialogProps = {
   open: boolean;
@@ -31,8 +32,8 @@ export default function SprintDialog(
         boardId,
         ...(name.trim() && { name: name.trim() }),
         ...(goal.trim() && { goal: goal.trim() }),
-        ...(start && { start_at: new Date(start).toISOString() }),
-        ...(end && { end_at: new Date(end).toISOString() }),
+        ...(start && { start_at: sprintInstant(start) }),
+        ...(end && { end_at: sprintInstant(end) }),
       },
       {
         onSuccess: () => {

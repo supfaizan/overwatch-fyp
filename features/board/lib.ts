@@ -1,3 +1,4 @@
+import { fromIsoDay } from '@/shared/lib/time';
 import {
   type AllowedMoves,
   type Board,
@@ -117,6 +118,11 @@ export function dropTarget(
     columnId: over.column_id,
     index: others[over.column_id].indexOf(over) + (movingDown ? 1 : 0),
   };
+}
+
+/** A sprint's picked `YYYY-MM-DD` day as sent to the API: local midnight, so it's shown as the day picked. */
+export function sprintInstant(day: string): string {
+  return fromIsoDay(day).toISOString();
 }
 
 /** The backlog view's section for items in no sprint; sprint sections use the sprint's id. */
